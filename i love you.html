@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Love Heart ❤️</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: #050505;
+      color: #fff;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    /* شاشة البداية والزر */
+    #intro-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 10;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .magic-btn {
+      padding: 18px 45px;
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #ff4d6d;
+      background: rgba(255, 42, 85, 0.12);
+      border: 2px solid #ff2a55;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 0 25px rgba(255, 42, 85, 0.4);
+      transition: all 0.3s ease;
+    }
+
+    .magic-btn:hover {
+      background: #ff2a55;
+      color: #fff;
+      box-shadow: 0 0 40px rgba(255, 42, 85, 0.8);
+      transform: scale(1.05);
+    }
+
+    /* العداد التنازلي 1 - 2 - 3 */
+    #countdown {
+      display: none;
+      font-size: 6rem;
+      font-weight: bold;
+      color: #ff2a55;
+      text-shadow: 0 0 30px rgba(255, 42, 85, 0.8);
+      z-index: 10;
+      animation: pulse 0.9s ease infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.7); opacity: 0.5; }
+      50% { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* لوحة رسم القلب */
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="intro-screen">
+    <button class="magic-btn" onclick="startSequence()">اكبسي مزتيي ❤️</button>
+  </div>
+
+  <div id="countdown">1</div>
+
+  <canvas id="heartCanvas"></canvas>
+
+  <script>
+    const words = [
+      "I love you", "أحبك", "Seni seviyorum", "Te amo", "Je t'aime",
+      "Ich liebe dich", "Ti amo", "사랑해", "愛してる", "Я тебя люблю",
+      "Eu te amo", "Ik hou van jou", "Jag älskar dig", "Kocham cię",
+      "Σ' αγαπώ", "Anh yêu em", "Aku cinta kamu", "मैं तुमसे प्यार करता हूँ"
+    ];
+
+    function startSequence() {
+      const intro = document.getElementById('intro-screen');
+      const countdownEl = document.getElementById('countdown');
+
+      intro.style.display = 'none';
+      countdownEl.style.display = 'block';
+
+      let count = 1;
+      countdownEl.innerText = count;
+
+      const timer = setInterval(() => {
+        count++;
+        if (count <= 3) {
+          countdownEl.innerText = count;
+        } else {
+          clearInterval(timer);
+          countdownEl.style.display = 'none';
+          drawLoveHeart();
+        }
+      }, 1000);
+    }
+
+    function drawLoveHeart() {
+      const canvas = document.getElementById('heartCanvas');
+      canvas.style.display = 'block';
+      const ctx = canvas.getContext('2d');
+
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      // ضبط حجم القلب ليتناسب مع شاشة الجوال والكمبيوتر
+      const scale = Math.min(canvas.width, canvas.height) / 38;
+
+      const points = [];
+
+      // نفس معادلة القلب الرياضية الموجودة في الفيديو
+      function getHeartPoint(t, s) {
+        const x = 16 * Math.pow(Math.sin(t), 3);
+        const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+        return {
+          x: centerX + x * s,
+          y: centerY + y * s
+        };
+      }
+
+      // توليد طبقات الكلمات لملء القلب من الداخل للخارج
+      const layers = [0.25, 0.45, 0.65, 0.85, 1.0];
+      layers.forEach((layerScale) => {
+        const step = 0.14 / layerScale;
+        for (let t = 0; t < Math.PI * 2; t += step) {
+          const pt = getHeartPoint(t, scale * layerScale);
+          points.push({
+            x: pt.x + (Math.random() - 0.5) * 12,
+            y: pt.y + (Math.random() - 0.5) * 12,
+            word: words[Math.floor(Math.random() * words.length)],
+            fontSize: Math.floor(Math.random() * 5 + 10)
+          });
+        }
+      });
+
+      // رسم الكلمات واحدة تلو الأخرى تدريجياً كما في الفيديو
+      let index = 0;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      function animateDrawing() {
+        // رسم 3 كلمات في كل إطار لسرعة مطابقة للفيديو
+        for (let i = 0; i < 3; i++) {
+          if (index < points.length) {
+            const p = points[index];
+            ctx.font = `bold ${p.fontSize}px 'Segoe UI', sans-serif`;
+            ctx.fillStyle = Math.random() > 0.2 ? "#ff1e42" : "#ff5c77";
+            ctx.shadowColor = "#ff002b";
+            ctx.shadowBlur = 6;
+            ctx.fillText(p.word, p.x, p.y);
+            index++;
+          }
+        }
+
+        if (index < points.length) {
+          requestAnimationFrame(animateDrawing);
+        }
+      }
+
+      animateDrawing();
+    }
+  </script>
+
+</body>
+</html>
