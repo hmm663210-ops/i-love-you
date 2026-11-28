@@ -29,7 +29,6 @@
       color: rgba(255, 85, 34, 0.75);
       font-family: Arial, sans-serif;
       font-size: 13px;
-      letter-spacing: 0.5px;
       pointer-events: none;
       transition: opacity 0.6s ease;
     }
@@ -49,7 +48,6 @@
     let W = canvas.width = window.innerWidth;
     let H = canvas.height = window.innerHeight;
 
-    // تشغيل الموسيقى عند أول نقرة أو لمسة على الشاشة
     function startAudio() {
       if (bgMusic.paused) {
         bgMusic.play().then(() => {
@@ -60,13 +58,13 @@
     window.addEventListener('click', startAudio);
     window.addEventListener('touchstart', startAudio, { passive: true });
 
-    // نفس اللغات الموجودة في الصورة الأخيرة بالضبط
+    // عبارات متقاربة الطول لتعطي تناسق مثالي لحواف القلب
     const phrases = [
       "Ich liebe dich", "Ti amo", "Σ' αγαπώ", "Te amo",
       "愛してる", "Aku cinta kamu", "Anh yêu em", "Ik hou van jou",
       "사랑해", "Je t'aime", "Seni seviyorum", "Jag älskar dig",
-      "मैं तुमसे प्यार करता हूँ", "Eu te amo", "我爱你", "Я тебя люблю",
-      "I love you", "Kocham cię", "Я тебе кохаю", "ฉันรักเธอ"
+      "Eu te amo", "我爱你", "Я тебя люблю", "I love you",
+      "Kocham cię", "Я тебе кохаю", "ฉันรักเธอ"
     ];
 
     let words = [];
@@ -79,8 +77,8 @@
 
     window.addEventListener('touchmove', (e) => {
       if (e.touches.length > 0) {
-        mouse.x = e.touches[0].clientX;
-        mouse.y = e.touches[0].clientY;
+        mouse.x = e.touches.clientX;
+        mouse.y = e.touches.clientY;
       }
     }, { passive: true });
 
@@ -89,25 +87,20 @@
       mouse.y = -9999;
     });
 
-    // معادلة القلب المليان بالكامل من الداخل (بدون تفريغ)
-    function isInsideFullHeart(nx, ny) {
+    function isInsideHeart(nx, ny) {
       const a = nx * nx + ny * ny - 1;
       return (a * a * a - nx * nx * ny * ny * ny) <= 0;
     }
 
-    function buildFullHeart() {
+    function buildHeart() {
       words = [];
       const cx = W / 2;
-      const cy = H / 2 - 10;
+      const cy = H / 2 - 12;
 
-      const heartRadius = Math.min(W, H) * 0.37;
-      const baseFontSize = Math.max(8, Math.min(13, Math.round(heartRadius / 23)));
-
-      // تباعد الصفوف الأفقي والعمودي ليملأ القلب بنفس كثافة الصورة
-      const rowStep = baseFontSize * 1.48;
-      const rows = Math.floor((heartRadius * 2.45) / rowStep);
-
-      ctx.textBaseline = 'middle';
+      const heartRadius = Math.min(W, H) * 0.38;
+      const fontSize = Math.max(8, Math.min(12, Math.round(heartRadius / 24)));
+      const rowStep = fontSize * 1.55;
+      const rows = Math.floor((heartRadius * 2.4) / rowStep);
 
       let phraseIdx = 0;
 
@@ -115,42 +108,52 @@
         const py = cy + r * rowStep;
         const ny = -(py - cy) / heartRadius + 0.14;
 
-        // مسح أفقي لكل صف ووضع الكلمات جنباً إلى جنب بدون تداخل
-        let currentX = cx - heartRadius * 1.3;
-        const maxX = cx + heartRadius * 1.3;
+        // نجمع كلمات كل صف أولاً ثم نوسطنها أفقياً لتكون حواف القلب متماثلة تماماً
+        const rowWords = [];
+        let rowWidth = 0;
+        const gap = fontSize * 0.85;
+        const maxScanWidth = heartRadius * 2.6;
 
-        while (currentX < maxX) {
-          const text = phrases[phraseIdx % phrases.length];
-          const sizeVariation = (phraseIdx % 3 === 0) ? 1 : 0;
-          const fontSize = baseFontSize + sizeVariation;
-
+        let tempIdx = phraseIdx;
+        while (rowWidth < maxScanWidth) {
+          const text = phrases[tempIdx % phrases.length];
           ctx.font = `bold ${fontSize}px Arial, sans-serif`;
-          const textWidth = ctx.measureText(text).width;
-          const wordCenterX = currentX + textWidth / 2;
+          const w = ctx.measureText(text).width;
+          rowWords.push({ text, width: w });
+          rowWidth += w + gap;
+          tempIdx++;
+        }
 
-          const nx = (wordCenterX - cx) / heartRadius;
+        // توسيط الصف بالكامل حول المنتصف
+        let startX = cx - (rowWidth - gap) / 2;
 
-          if (isInsideFullHeart(nx, ny)) {
+        for (let i = 0; i < rowWords.length; i++) {
+          const item = rowWords[i];
+          const wordCenterX = startX + item.width / 2;
+
+          // فحص بداية الكلمة ومنتصفها ونهايتها داخل القلب لضمان حواف نظيفة ومرتبة
+          const nxLeft = (startX - cx) / heartRadius;
+          const nxCenter = (wordCenterX - cx) / heartRadius;
+          const nxRight = (startX + item.width - cx) / heartRadius;
+
+          if (isInsideHeart(nxCenter, ny) && (isInsideHeart(nxLeft, ny) || isInsideHeart(nxRight, ny))) {
             const progressY = (r + rows / 2) / rows;
-            const appearFrame = Math.floor(progressY * 95 + Math.random() * 14);
+            const appearFrame = Math.floor(progressY * 90 + Math.random() * 10);
 
             words.push({
               baseX: wordCenterX,
               baseY: py,
               x: wordCenterX,
-              y: py - 10,
-              vx: 0,
-              vy: 0,
-              text: text,
+              y: py,
+              text: item.text,
               size: fontSize,
               appearFrame: appearFrame,
               alpha: 0
             });
             phraseIdx++;
-            currentX += textWidth + fontSize * 0.75; // مسافة نظيفة بين كل كلمة والتي تليها
-          } else {
-            currentX += 6;
           }
+
+          startX += item.width + gap;
         }
       }
     }
@@ -158,10 +161,10 @@
     window.addEventListener('resize', () => {
       W = canvas.width = window.innerWidth;
       H = canvas.height = window.innerHeight;
-      buildFullHeart();
+      buildHeart();
     });
 
-    buildFullHeart();
+    buildHeart();
 
     let frame = 0;
 
@@ -170,8 +173,8 @@
       ctx.fillRect(0, 0, W, H);
 
       const cx = W / 2;
-      const cy = H / 2 - 10;
-      const beat = frame > 120 ? 1 + 0.02 * Math.sin((frame - 120) * 0.1) : 1;
+      const cy = H / 2 - 12;
+      const beat = frame > 115 ? 1 + 0.018 * Math.sin((frame - 115) * 0.1) : 1;
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -184,35 +187,37 @@
             w.alpha = Math.min(1, w.alpha + 0.08);
           }
 
-          const targetX = cx + (w.baseX - cx) * beat;
-          const targetY = cy + (w.baseY - cy) * beat;
+          const homeX = cx + (w.baseX - cx) * beat;
+          const homeY = cy + (w.baseY - cy) * beat;
 
-          const dx = w.x - mouse.x;
-          const dy = w.y - mouse.y;
+          // حساب المسافة من الماوس لعمل تموج ناعم ومحدود (بدون تراكب فوق الكلمات المجاورة)
+          const dx = homeX - mouse.x;
+          const dy = homeY - mouse.y;
           const dist = Math.sqrt(dx * dx + dy * dy);
-          const repelRadius = 70;
+          const radius = 85;
 
-          if (dist < repelRadius && dist > 0) {
-            const force = (repelRadius - dist) / repelRadius;
-            w.vx += (dx / dist) * force * 3.2;
-            w.vy += (dy / dist) * force * 3.2;
+          let targetX = homeX;
+          let targetY = homeY;
+          let extraGlow = 0;
+
+          if (dist < radius && dist > 0) {
+            // إزاحة قصوى 7 بكسل فقط حتى لا تلمس أي كلمة أخرى
+            const strength = Math.sin(((radius - dist) / radius) * Math.PI);
+            targetX = homeX + (dx / dist) * strength * 7;
+            targetY = homeY + (dy / dist) * strength * 7;
+            extraGlow = strength * 10;
           }
 
-          w.vx += (targetX - w.x) * 0.12;
-          w.vy += (targetY - w.y) * 0.12;
-          w.vx *= 0.78;
-          w.vy *= 0.78;
-
-          w.x += w.vx;
-          w.y += w.vy;
+          // حركة انسيابية ناعمة نحو الهدف
+          w.x += (targetX - w.x) * 0.18;
+          w.y += (targetY - w.y) * 0.18;
 
           ctx.save();
           ctx.globalAlpha = w.alpha;
           ctx.font = `bold ${w.size}px Arial, sans-serif`;
-          // اللون البرتقالي المحمر النيون المطابق للصورة الجديدة
           ctx.shadowColor = '#ff3b1f';
-          ctx.shadowBlur = 8;
-          ctx.fillStyle = '#ff4522';
+          ctx.shadowBlur = 8 + extraGlow;
+          ctx.fillStyle = extraGlow > 2 ? '#ff6a45' : '#ff4522';
           ctx.fillText(w.text, w.x, w.y);
           ctx.restore();
         }
