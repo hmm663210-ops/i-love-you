@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Love Heart - R</title>
+  <title>Love Heart</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -99,52 +99,21 @@
       "Σ' αγαπώ", "我爱你", "ฉันรักเธอ", "मैं तुमसे प्यार करता हूँ"
     ];
 
-    function heart(a) {
-      const x = 16 * Math.pow(Math.sin(a), 3);
-      const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
-      return { x: x, y: -y };
-    }
-
-    const poly = [];
-    for (let i = 0; i < 720; i++) {
-      const a = (i * Math.PI) / 360;
-      poly.push(heart(a));
-    }
-
-    function isInsidePythonHeart(hx, hy) {
-      let inside = false;
-      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-        const xi = poly[i].x, yi = poly[i].y;
-        const xj = poly[j].x, yj = poly[j].y;
-        const intersect = ((yi > hy) !== (yj > hy)) &&
-          (hx < (xj - xi) * (hy - yi) / (yj - yi + 1e-9) + xi);
-        if (intersect) inside = !inside;
+    // دالة ترسم مسار قلب هندسي ناعم ومتناسق 100%
+    function traceHeartPath(context, cx, cy, scale) {
+      context.beginPath();
+      for (let i = 0; i <= 360; i++) {
+        const a = (i * Math.PI) / 180;
+        const hx = 16 * Math.pow(Math.sin(a), 3);
+        const hy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
+        const px = cx + hx * scale;
+        const py = cy + hy * scale;
+        if (i === 0) context.moveTo(px, py);
+        else context.lineTo(px, py);
       }
-      return inside;
+      context.closePath();
     }
 
-    // إنشاء قناع دقيق جداً لحرف R باستخدام الخط الحقيقي حتى يظهر حاداً وأنيقاً
-    const maskCanvas = document.createElement('canvas');
-    maskCanvas.width = 400;
-    maskCanvas.height = 400;
-    const maskCtx = maskCanvas.getContext('2d');
-    maskCtx.fillStyle = '#000000';
-    maskCtx.fillRect(0, 0, 400, 400);
-    maskCtx.fillStyle = '#ffffff';
-    maskCtx.font = '900 185px Arial, sans-serif';
-    maskCtx.textAlign = 'center';
-    maskCtx.textBaseline = 'middle';
-    maskCtx.fillText('R', 200, 212);
-    const maskData = maskCtx.getImageData(0, 0, 400, 400).data;
-
-    function isInsideLetterR(hx, hy) {
-      // تحويل إحداثيات القلب (-16..16) إلى إحداثيات قناع الحرف (0..400)
-      const mx = Math.round(200 + hx * 11.5);
-      const my = Math.round(200 + hy * 11.5);
-      if (mx < 0 || mx >= 400 || my < 0 || my >= 400) return false;
-      const idx = (my * 400 + mx) * 4;
-      return maskData[idx] > 128;
-    }
     let items = [];
     const mouse = { x: -9999, y: -9999 };
 
@@ -162,106 +131,51 @@
       mouse.x = -9999;
       mouse.y = -9999;
     });
-
-    function getHorizontalSegments(hy) {
-      const segments = [];
-      let inSeg = false;
-      let startX = 0;
-      const step = 0.04;
-      for (let hx = -16.5; hx <= 16.5; hx += step) {
-        const valid = isInsidePythonHeart(hx, hy) && !isInsideLetterR(hx, hy);
-        if (valid && !inSeg) {
-          inSeg = true;
-          startX = hx;
-        } else if (!valid && inSeg) {
-          inSeg = false;
-          segments.push({ left: startX, right: hx - step });
-        }
-      }
-      return segments;
-    }
-
     function init() {
       items = [];
       const cx = W / 2;
       const cy = H / 2 - 22;
       const scale = Math.min(W, H) / 35;
-      const fontSize = Math.max(7, Math.min(10.5, Math.round(scale * 0.5)));
-      const rowHeight = fontSize * 1.4;
-      const minY = -17 * scale;
-      const maxY = 18 * scale;
+      const fontSize = Math.max(8, Math.min(11.5, Math.round(scale * 0.54)));
+      const rowHeight = fontSize * 1.45;
+
+      // نملأ مساحة أوسع من القلب بقليل، والقصّ الهندسي (clip) سيقطع الحواف بدقة قلب حقيقي
+      const minY = -14.5 * scale;
+      const maxY = 17.5 * scale;
+      const minX = -16.8 * scale;
+      const maxX = 16.8 * scale;
 
       ctx.font = `bold ${fontSize}px Arial, sans-serif`;
       let prevWord = "";
 
       for (let py = minY; py <= maxY; py += rowHeight) {
-        const hy = py / scale;
-        const segments = getHorizontalSegments(hy);
+        let curX = minX - (Math.random() * 25);
 
-        for (const seg of segments) {
-          const segLeftPx = seg.left * scale;
-          const segRightPx = seg.right * scale;
-          const segWidth = segRightPx - segLeftPx;
+        while (curX < maxX) {
+          let word;
+          do {
+            word = phrases[Math.floor(Math.random() * phrases.length)];
+          } while (word === prevWord);
+          prevWord = word;
 
-          if (segWidth < fontSize * 1.8) continue;
+          const w = ctx.measureText(word).width;
+          const centerX = curX + w / 2;
+          const delay = Math.floor(Math.random() * 55);
 
-          const chosen = [];
-          let wordsTotalWidth = 0;
-          const minGap = fontSize * 0.48;
+          items.push({
+            bx: cx + centerX,
+            by: cy + py,
+            x: cx + centerX,
+            y: cy + py,
+            vx: 0,
+            vy: 0,
+            text: word,
+            size: fontSize,
+            delay: delay,
+            alpha: 0
+          });
 
-          while (true) {
-            let word;
-            do {
-              word = phrases[Math.floor(Math.random() * phrases.length)];
-            } while (word === prevWord);
-
-            const w = ctx.measureText(word).width;
-            const neededWidth = wordsTotalWidth + w + (chosen.length * minGap);
-
-            if (neededWidth <= segWidth) {
-              chosen.push({ text: word, width: w });
-              wordsTotalWidth += w;
-              prevWord = word;
-            } else {
-              break;
-            }
-          }
-
-          if (chosen.length === 0) continue;
-
-          let curX = segLeftPx;
-          let dynamicGap = minGap;
-
-          if (chosen.length > 1) {
-            dynamicGap = (segWidth - wordsTotalWidth) / (chosen.length - 1);
-            if (dynamicGap > fontSize * 1.5) {
-              dynamicGap = minGap;
-              const totalBlock = wordsTotalWidth + dynamicGap * (chosen.length - 1);
-              curX = (segLeftPx + segRightPx) / 2 - totalBlock / 2;
-            }
-          } else {
-            curX = (segLeftPx + segRightPx) / 2 - chosen[0].width / 2;
-          }
-
-          for (const item of chosen) {
-            const centerX = curX + item.width / 2;
-            const delay = Math.floor(Math.random() * 55);
-
-            items.push({
-              bx: cx + centerX,
-              by: cy + py,
-              x: cx + centerX,
-              y: cy + py,
-              vx: 0,
-              vy: 0,
-              text: item.text,
-              size: fontSize,
-              delay: delay,
-              alpha: 0
-            });
-
-            curX += item.width + dynamicGap;
-          }
+          curX += w + fontSize * 0.65;
         }
       }
     }
@@ -306,7 +220,13 @@
         if (elapsed >= WAIT_MS) {
           const cx = W / 2;
           const cy = H / 2 - 22;
+          const baseScale = Math.min(W, H) / 35;
           const pulse = frame > 75 ? 1 + 0.015 * Math.sin((frame - 75) * 0.1) : 1;
+
+          ctx.save();
+          // قص الرسم على شكل قلب حقيقي ناعم ومتماثل تماماً من جميع الجهات
+          traceHeartPath(ctx, cx, cy, baseScale * pulse);
+          ctx.clip();
 
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -346,6 +266,8 @@
               ctx.restore();
             }
           }
+
+          ctx.restore();
 
           if (frame === 80) {
             replayBtn.classList.add('visible');
