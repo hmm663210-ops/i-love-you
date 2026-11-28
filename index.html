@@ -1,260 +1,100 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>For You ❤️</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    }
+import math
+import random
+import turtle as t
 
-    body {
-      background-color: #000000;
-      color: #fff;
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
-      overflow: hidden;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      position: relative;
-    }
+# إعداد الشاشة
+s = t.Screen()
+s.setup(1000, 800)
+s.bgcolor("black")
+s.title("Love Heart")
+s.tracer(0)
 
-    /* شاشة الزر */
-    #intro-screen {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      z-index: 10;
-      padding: 20px;
-    }
+cv = s.getcanvas()
+rng = random.Random()
 
-    .magic-btn {
-      padding: 18px 42px;
-      font-size: 1.4rem;
-      font-weight: 700;
-      color: #ff3355;
-      background: rgba(255, 51, 85, 0.1);
-      border: 2px solid #ff3355;
-      border-radius: 50px;
-      cursor: pointer;
-      box-shadow: 0 0 25px rgba(255, 51, 85, 0.35);
-      transition: transform 0.2s ease, background 0.2s ease;
-    }
+# قائمة العبارات بلغات مختلفة كما في الفيديو
+phrases = [
+    "I love you",
+    "Seni seviyorum",
+    "Te amo",
+    "Je t'aime",
+    "Ich liebe dich",
+    "Ti amo",
+    "Я тебя люблю",
+    "愛してる",
+    "사랑해",
+    "أحبك",
+    "Ik hou van jou",
+    "Jag älskar dig",
+    "Kocham cię",
+    "Eu te amo",
+    "Anh yêu em",
+    "Aku cinta kamu",
+    "Я тебе кохаю",
+]
 
-    .magic-btn:active {
-      transform: scale(0.94);
-      background: #ff3355;
-      color: #fff;
-    }
+fonts = {}
 
-    /* العداد 1 - 2 - 3 */
-    #countdown {
-      display: none;
-      font-size: 6.5rem;
-      font-weight: 800;
-      color: #ff3355;
-      text-shadow: 0 0 35px rgba(255, 51, 85, 0.9);
-      z-index: 10;
-    }
 
-    .pop-anim {
-      animation: popScale 0.85s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-    }
+def font_for(size):
+  if size not in fonts:
+    fonts[size] = ("Arial", size, "bold")
+  return fonts[size]
 
-    @keyframes popScale {
-      0% { transform: scale(0.3); opacity: 0; }
-      50% { transform: scale(1.15); opacity: 1; }
-      100% { transform: scale(1); opacity: 1; }
-    }
 
-    canvas {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      display: none;
-    }
-  </style>
-</head>
-<body>
+# معادلة رسم القلب
+def heart(a):
+  x = 16 * (math.sin(a) ** 3)
+  y = (
+      13 * math.cos(a)
+      - 5 * math.cos(2 * a)
+      - 2 * math.cos(3 * a)
+      - math.cos(4 * a)
+  )
+  return x * 18, y * 18 + 20
 
-  <div id="intro-screen">
-    <button class="magic-btn" onclick="startSequence()">اكبسي مزتيي ❤️</button>
-  </div>
 
-  <div id="countdown">1</div>
+# إنشاء النقاط وتوزيعها على شكل القلب
+points = []
+for i in range(260):
+  angle = rng.uniform(0, 2 * math.pi)
+  scale = math.sqrt(rng.uniform(0.15, 1.0))  # ملء القلب من الداخل مع الحواف
+  hx, hy = heart(angle)
+  points.append({
+      "x": hx * scale,
+      "y": hy * scale,
+      "text": rng.choice(phrases),
+      "size": rng.randint(8, 12),
+      "delay": i * 0.4,  # لظهورها بالتدريج كما في الفيديو
+  })
 
-  <canvas id="heartCanvas"></canvas>
+frame = 0
 
-  <script>
-    const loveWords = [
-      "I love you", "Seni seviyorum", "Te amo", "Je t'aime",
-      "Ich liebe dich", "Ti amo", "사랑해", "愛してる", "Я тебя люблю",
-      "Eu te amo", "Ik hou van jou", "Jag älskar dig", "Kocham cię",
-      "Σ' αγαπώ", "Anh yêu em", "Aku cinta kamu", "أحبك"
-    ];
 
-    function startSequence() {
-      const intro = document.getElementById('intro-screen');
-      const countdownEl = document.getElementById('countdown');
+def animate():
+  global frame
+  cv.delete("all")
 
-      intro.style.display = 'none';
-      countdownEl.style.display = 'block';
+  # تأثير النبض الخفيف بعد اكتمال الرسم
+  pulse = 1 + 0.04 * math.sin(frame * 0.15) if frame > 110 else 1.0
 
-      let count = 1;
-      updateCountdown(countdownEl, count);
+  for p in points:
+    if frame >= p["delay"]:
+      # تحويل الإحداثيات لتناسب شاشة الكانفاس
+      cx = p["x"] * pulse
+      cy = -p["y"] * pulse
+      cv.create_text(
+          cx,
+          cy,
+          text=p["text"],
+          fill="#ff2a55",  # اللون الأحمر النيون
+          font=font_for(p["size"]),
+      )
 
-      const timer = setInterval(() => {
-        count++;
-        if (count <= 3) {
-          updateCountdown(countdownEl, count);
-        } else {
-          clearInterval(timer);
-          countdownEl.style.display = 'none';
-          initSmoothHeart();
-        }
-      }, 950);
-    }
+  s.update()
+  frame += 1
+  s.ontimer(animate, 30)
 
-    function updateCountdown(el, num) {
-      el.innerText = num;
-      el.classList.remove('pop-anim');
-      void el.offsetWidth; // إعادة تشغيل الأنيميشن بسلاسة
-      el.classList.add('pop-anim');
-    }
 
-    function initSmoothHeart() {
-      const canvas = document.getElementById('heartCanvas');
-      canvas.style.display = 'block';
-      const ctx = canvas.getContext('2d');
-
-      // دعم شاشات الموبايل عالية الدقة (Retina) لمنع التشويش
-      const dpr = window.devicePixelRatio || 1;
-      let width = window.innerWidth;
-      let height = window.innerHeight;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      ctx.scale(dpr, dpr);
-
-      window.addEventListener('resize', () => {
-        width = window.innerWidth;
-        height = window.innerHeight;
-        canvas.width = width * dpr;
-        canvas.height = height * dpr;
-        ctx.scale(dpr, dpr);
-      });
-
-      // بناء نقاط القلب 3D مرتبة بانتظام كما في الفيديو
-      const particles = [];
-      const layers = [
-        { scale: 1.0, count: 48, zOffset: 0 },
-        { scale: 0.85, count: 40, zOffset: 1.8 },
-        { scale: 0.85, count: 40, zOffset: -1.8 },
-        { scale: 0.65, count: 30, zOffset: 3.0 },
-        { scale: 0.65, count: 30, zOffset: -3.0 },
-        { scale: 0.42, count: 20, zOffset: 3.8 },
-        { scale: 0.42, count: 20, zOffset: -3.8 }
-      ];
-
-      let wordIndex = 0;
-      layers.forEach(layer => {
-        for (let i = 0; i < layer.count; i++) {
-          const t = (i / layer.count) * Math.PI * 2;
-          const x = 16 * Math.pow(Math.sin(t), 3) * layer.scale;
-          const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * layer.scale;
-          const z = layer.zOffset * Math.sin(t * 2);
-
-          particles.push({
-            x, y, z,
-            word: loveWords[wordIndex % loveWords.length]
-          });
-          wordIndex++;
-        }
-      });
-
-      let angleY = 0;
-      let revealProgress = 0;
-      let beatPhase = 0;
-
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-
-      function render() {
-        // مسح الشاشة مع أثر ناعم جداً
-        ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
-        ctx.fillRect(0, 0, width, height);
-
-        const centerX = width / 2;
-        const centerY = height / 2;
-        // ضبط الحجم المثالي لشاشة الموبايل
-        const baseScale = Math.min(width, height) / 36;
-
-        // نبضة قلب ناعمة ودوران مستمر سلس
-        beatPhase += 0.045;
-        const beat = 1 + Math.sin(beatPhase) * 0.035;
-        angleY += 0.012;
-
-        // ظهور تدريجي للكلمات في البداية
-        if (revealProgress < particles.length) {
-          revealProgress += 2.2;
-        }
-
-        const visibleCount = Math.floor(revealProgress);
-        const projected = [];
-
-        const cosA = Math.cos(angleY);
-        const sinA = Math.sin(angleY);
-
-        for (let i = 0; i < visibleCount; i++) {
-          const p = particles[i];
-          // تدوير ثلاثي الأبعاد حول المحور الرأسي
-          const rx = p.x * cosA - p.z * sinA;
-          const rz = p.x * sinA + p.z * cosA;
-          const ry = p.y;
-
-          // حساب العمق (Perspective)
-          const fov = 45;
-          const depth = fov / (fov + rz);
-          const screenX = centerX + rx * baseScale * beat * depth;
-          const screenY = centerY + ry * baseScale * beat * depth;
-
-          projected.push({
-            x: screenX,
-            y: screenY,
-            z: rz,
-            depth: depth,
-            word: p.word
-          });
-        }
-
-        // ترتيب العناصر من الأبعد للأقرب ليعطي واقعية 3D
-        projected.sort((a, b) => b.z - a.z);
-
-        for (let i = 0; i < projected.length; i++) {
-          const item = projected[i];
-          // ضبط حجم الخط والشفافية حسب البعد
-          const alpha = Math.max(0.25, Math.min(1, (item.depth - 0.7) * 2.5));
-          const fontSize = Math.max(8, (width < 500 ? 10.5 : 13) * item.depth);
-
-          ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
-          ctx.fillStyle = `rgba(255, 35, 65, ${alpha})`;
-          ctx.fillText(item.word, item.x, item.y);
-        }
-
-        requestAnimationFrame(render);
-      }
-
-      render();
-    }
-  </script>
-
-</body>
-</html>
+animate()
+s.mainloop()
