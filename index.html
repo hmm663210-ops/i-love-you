@@ -12,45 +12,85 @@
       width: 100vw;
       height: 100vh;
       user-select: none;
-      cursor: pointer;
+      font-family: Arial, sans-serif;
     }
     canvas { display: block; }
-    #soundHint {
+    #startOverlay {
       position: fixed;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
-      color: rgba(255, 65, 30, 0.75);
-      font-family: Arial, sans-serif;
-      font-size: 13px;
+      inset: 0;
+      background: #000000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+      transition: opacity 0.6s ease;
+    }
+    #startBtn {
+      background: transparent;
+      color: #ff3b1f;
+      border: 2px solid #ff3b1f;
+      padding: 14px 36px;
+      font-size: 20px;
+      font-weight: bold;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(255, 59, 31, 0.45);
+      transition: all 0.25s ease;
+    }
+    #startBtn:hover {
+      background: #ff3b1f;
+      color: #000000;
+      box-shadow: 0 0 28px rgba(255, 59, 31, 0.85);
+      transform: scale(1.05);
+    }
+    #replayBtn {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: rgba(20, 20, 20, 0.75);
+      color: #ff3b1f;
+      border: 1.5px solid rgba(255, 59, 31, 0.6);
+      padding: 9px 18px;
+      font-size: 14px;
+      font-weight: bold;
+      border-radius: 30px;
+      cursor: pointer;
+      opacity: 0;
       pointer-events: none;
-      transition: opacity 0.5s ease;
+      transition: all 0.3s ease;
+      box-shadow: 0 0 12px rgba(255, 59, 31, 0.25);
+      z-index: 5;
+    }
+    #replayBtn.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #replayBtn:hover {
+      background: #ff3b1f;
+      color: #000000;
     }
   </style>
 </head>
 <body>
+  <div id="startOverlay">
+    <button id="startBtn">❤️ اضغط للبدء</button>
+  </div>
+
+  <button id="replayBtn">↻ إعادة</button>
   <canvas id="canvas"></canvas>
-  <div id="soundHint">اضغط في أي مكان لتشغيل الموسيقى 🎵</div>
   <audio id="bgMusic" src="song.mp3" loop preload="auto"></audio>
 
   <script>
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
+    const startOverlay = document.getElementById('startOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const replayBtn = document.getElementById('replayBtn');
     const bgMusic = document.getElementById('bgMusic');
-    const soundHint = document.getElementById('soundHint');
 
     let W = canvas.width = window.innerWidth;
     let H = canvas.height = window.innerHeight;
 
-    function startAudio() {
-      if (bgMusic.paused) {
-        bgMusic.play().then(() => { soundHint.style.opacity = '0'; }).catch(() => {});
-      }
-    }
-    window.addEventListener('click', startAudio);
-    window.addEventListener('touchstart', startAudio, { passive: true });
-
-    // نفس القائمة الظاهرة في كود البايثون بالفيديو
     const phrases = [
       "I love you", "Seni seviyorum", "Te amo", "Je t'aime",
       "Ich liebe dich", "Ti amo", "Я тебя люблю", "愛してる",
@@ -59,17 +99,15 @@
       "Σ' αγαπώ", "我爱你", "ฉันรักเธอ", "मैं तुमसे प्यार करता हूँ"
     ];
 
-    // نفس دالة heart(a) الموجودة في كود البايثون بالفيديو بالضبط
     function heart(a) {
       const x = 16 * Math.pow(Math.sin(a), 3);
       const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
       return { x: x, y: -y };
     }
 
-    // التحقق من وجود النقطة داخل منحنى القلب الخاص بكود البايثون
     const poly = [];
-    for (let i = 0; i < 360; i++) {
-      const a = (i * Math.PI) / 180;
+    for (let i = 0; i < 720; i++) {
+      const a = (i * Math.PI) / 360;
       poly.push(heart(a));
     }
 
@@ -103,44 +141,88 @@
       mouse.y = -9999;
     });
 
+    function getHorizontalSegments(hy) {
+      const segments = [];
+      let inSeg = false;
+      let startX = 0;
+      const step = 0.05;
+      for (let hx = -16.5; hx <= 16.5; hx += step) {
+        const inside = isInsidePythonHeart(hx, hy);
+        if (inside && !inSeg) {
+          inSeg = true;
+          startX = hx;
+        } else if (!inside && inSeg) {
+          inSeg = false;
+          segments.push({ left: startX, right: hx - step });
+        }
+      }
+      return segments;
+    }
     function init() {
       items = [];
       const cx = W / 2;
-      const cy = H / 2 - 20;
-      const scale = Math.min(W, H) / 36;
-      const fontSize = Math.max(8, Math.min(12, Math.round(scale * 0.58)));
-
-      const rowHeight = fontSize * 1.48;
+      const cy = H / 2 - 22;
+      const scale = Math.min(W, H) / 35;
+      const fontSize = Math.max(7.5, Math.min(11, Math.round(scale * 0.52)));
+      const rowHeight = fontSize * 1.42;
       const minY = -17 * scale;
       const maxY = 18 * scale;
 
+      ctx.font = `bold ${fontSize}px Arial, sans-serif`;
       let prevWord = "";
 
       for (let py = minY; py <= maxY; py += rowHeight) {
-        let px = -17 * scale;
-        const endX = 17 * scale;
+        const hy = py / scale;
+        const segments = getHorizontalSegments(hy);
 
-        while (px < endX) {
-          let word;
-          do {
-            word = phrases[Math.floor(Math.random() * phrases.length)];
-          } while (word === prevWord);
-          prevWord = word;
+        for (const seg of segments) {
+          const segLeftPx = seg.left * scale;
+          const segRightPx = seg.right * scale;
+          const segWidth = segRightPx - segLeftPx;
 
-          ctx.font = `bold ${fontSize}px Arial, sans-serif`;
-          const w = ctx.measureText(word).width;
-          const centerX = px + w / 2;
+          if (segWidth < fontSize * 2) continue;
 
-          // تحويل إحداثيات الشاشة إلى إحداثيات معادلة البايثون (-16 إلى 16)
-          const hxLeft = px / scale;
-          const hxCenter = centerX / scale;
-          const hxRight = (px + w) / scale;
-          const hy = py / scale;
+          const chosen = [];
+          let wordsTotalWidth = 0;
+          const minGap = fontSize * 0.55;
 
-          if (isInsidePythonHeart(hxCenter, hy) && isInsidePythonHeart(hxLeft, hy) && isInsidePythonHeart(hxRight, hy)) {
-            // توقيت الظهور التدريجي من اليمين واليسار والأعلى للأسفل مثل الفيديو
-            const normY = (py - minY) / (maxY - minY);
-            const delay = Math.floor(normY * 95 + Math.random() * 18);
+          while (true) {
+            let word;
+            do {
+              word = phrases[Math.floor(Math.random() * phrases.length)];
+            } while (word === prevWord);
+
+            const w = ctx.measureText(word).width;
+            const neededWidth = wordsTotalWidth + w + (chosen.length * minGap);
+
+            if (neededWidth <= segWidth) {
+              chosen.push({ text: word, width: w });
+              wordsTotalWidth += w;
+              prevWord = word;
+            } else {
+              break;
+            }
+          }
+
+          if (chosen.length === 0) continue;
+
+          let curX = segLeftPx;
+          let dynamicGap = minGap;
+
+          if (chosen.length > 1) {
+            dynamicGap = (segWidth - wordsTotalWidth) / (chosen.length - 1);
+            if (dynamicGap > fontSize * 1.6) {
+              dynamicGap = minGap;
+              const totalBlock = wordsTotalWidth + dynamicGap * (chosen.length - 1);
+              curX = (segLeftPx + segRightPx) / 2 - totalBlock / 2;
+            }
+          } else {
+            curX = (segLeftPx + segRightPx) / 2 - chosen[0].width / 2;
+          }
+
+          for (const item of chosen) {
+            const centerX = curX + item.width / 2;
+            const delay = Math.floor(Math.random() * 55);
 
             items.push({
               bx: cx + centerX,
@@ -149,14 +231,13 @@
               y: cy + py,
               vx: 0,
               vy: 0,
-              text: word,
+              text: item.text,
               size: fontSize,
               delay: delay,
               alpha: 0
             });
-            px += w + fontSize * 0.72;
-          } else {
-            px += 4;
+
+            curX += item.width + dynamicGap;
           }
         }
       }
@@ -170,62 +251,91 @@
 
     init();
 
+    let isRunning = false;
+    let startTime = 0;
     let frame = 0;
+    const WAIT_MS = 3000;
 
-    function loop() {
+    function startSequence() {
+      bgMusic.currentTime = 0;
+      bgMusic.play().catch(() => {});
+
+      startOverlay.style.opacity = '0';
+      setTimeout(() => { startOverlay.style.display = 'none'; }, 600);
+      replayBtn.classList.remove('visible');
+
+      init();
+      frame = 0;
+      startTime = performance.now();
+      isRunning = true;
+    }
+
+    startBtn.addEventListener('click', startSequence);
+    replayBtn.addEventListener('click', startSequence);
+
+    function loop(now) {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, W, H);
 
-      const cx = W / 2;
-      const cy = H / 2 - 20;
-      const pulse = frame > 120 ? 1 + 0.015 * Math.sin((frame - 120) * 0.1) : 1;
+      if (isRunning) {
+        const elapsed = now - startTime;
 
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+        if (elapsed >= WAIT_MS) {
+          const cx = W / 2;
+          const cy = H / 2 - 22;
+          const pulse = frame > 75 ? 1 + 0.015 * Math.sin((frame - 75) * 0.1) : 1;
 
-      for (let i = 0; i < items.length; i++) {
-        const p = items[i];
-        if (frame >= p.delay) {
-          if (p.alpha < 1) p.alpha = Math.min(1, p.alpha + 0.09);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
 
-          const tx = cx + (p.bx - cx) * pulse;
-          const ty = cy + (p.by - cy) * pulse;
+          for (let i = 0; i < items.length; i++) {
+            const p = items[i];
+            if (frame >= p.delay) {
+              if (p.alpha < 1) p.alpha = Math.min(1, p.alpha + 0.1);
 
-          // حركة الماوس المحدودة كما في الفيديو بدون تراكب عشوائي
-          const dx = p.x - mouse.x;
-          const dy = p.y - mouse.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < 65 && dist > 0) {
-            const f = (65 - dist) / 65;
-            p.vx += (dx / dist) * f * 1.4;
-            p.vy += (dy / dist) * f * 1.4;
+              const tx = cx + (p.bx - cx) * pulse;
+              const ty = cy + (p.by - cy) * pulse;
+
+              const dx = p.x - mouse.x;
+              const dy = p.y - mouse.y;
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              if (dist < 65 && dist > 0) {
+                const f = (65 - dist) / 65;
+                p.vx += (dx / dist) * f * 1.4;
+                p.vy += (dy / dist) * f * 1.4;
+              }
+
+              p.vx += (tx - p.x) * 0.18;
+              p.vy += (ty - p.y) * 0.18;
+              p.vx *= 0.75;
+              p.vy *= 0.75;
+
+              p.x += p.vx;
+              p.y += p.vy;
+
+              ctx.save();
+              ctx.globalAlpha = p.alpha;
+              ctx.font = `bold ${p.size}px Arial, sans-serif`;
+              ctx.shadowColor = '#ff2e1a';
+              ctx.shadowBlur = 7;
+              ctx.fillStyle = '#ff3b1f';
+              ctx.fillText(p.text, p.x, p.y);
+              ctx.restore();
+            }
           }
 
-          p.vx += (tx - p.x) * 0.18;
-          p.vy += (ty - p.y) * 0.18;
-          p.vx *= 0.75;
-          p.vy *= 0.75;
+          if (frame === 80) {
+            replayBtn.classList.add('visible');
+          }
 
-          p.x += p.vx;
-          p.y += p.vy;
-
-          ctx.save();
-          ctx.globalAlpha = p.alpha;
-          ctx.font = `bold ${p.size}px Arial, sans-serif`;
-          ctx.shadowColor = '#ff2e1a';
-          ctx.shadowBlur = 7;
-          ctx.fillStyle = '#ff3b1f';
-          ctx.fillText(p.text, p.x, p.y);
-          ctx.restore();
+          frame++;
         }
       }
 
-      frame++;
       requestAnimationFrame(loop);
     }
 
-    loop();
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
-
