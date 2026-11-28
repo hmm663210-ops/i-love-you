@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Love Heart</title>
+  <title>Love Heart - R</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -123,6 +123,35 @@
       return inside;
     }
 
+    // دالة تحدد شكل حرف R مفرّغ بوضوح في منتصف القلب
+    function isInsideLetterR(hx, hy) {
+      // حدود ارتفاع وعرض حرف R داخل إحداثيات القلب
+      if (hy < -5.8 || hy > 7.8 || hx < -4.4 || hx > 4.6) return false;
+
+      // 1. العمود الرأسي الأيسر لحرف R
+      if (hx >= -4.4 && hx <= -2.1) return true;
+
+      // 2. القوس العلوي لحرف R (من الأعلى حتى المنتصف)
+      if (hy >= -5.8 && hy <= 1.2) {
+        const cy = -2.3;
+        const rx = 6.5;
+        const ry = 3.5;
+        const dx = (hx + 2.1) / rx;
+        const dy = (hy - cy) / ry;
+        const dist = dx * dx + dy * dy;
+        // حلقة القوس الخارجي مع ترك فتحة داخلية صغيرة لوضوح الحرف
+        if (hx >= -2.1 && dist <= 1.0 && dist >= 0.22) return true;
+      }
+
+      // 3. الساق المائلة السفلية لحرف R
+      if (hy > 0.6 && hy <= 7.8) {
+        const legCenter = -1.2 + (hy - 0.6) * 0.72;
+        if (Math.abs(hx - legCenter) <= 1.25) return true;
+      }
+
+      return false;
+    }
+
     let items = [];
     const mouse = { x: -9999, y: -9999 };
 
@@ -147,11 +176,12 @@
       let startX = 0;
       const step = 0.05;
       for (let hx = -16.5; hx <= 16.5; hx += step) {
-        const inside = isInsidePythonHeart(hx, hy);
-        if (inside && !inSeg) {
+        // النقطة تكون صالحة إذا كانت داخل القلب وخارج حرف R
+        const valid = isInsidePythonHeart(hx, hy) && !isInsideLetterR(hx, hy);
+        if (valid && !inSeg) {
           inSeg = true;
           startX = hx;
-        } else if (!inside && inSeg) {
+        } else if (!valid && inSeg) {
           inSeg = false;
           segments.push({ left: startX, right: hx - step });
         }
