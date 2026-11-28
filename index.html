@@ -16,28 +16,57 @@
       width: 100vw;
       height: 100vh;
       user-select: none;
+      cursor: pointer;
     }
     canvas {
       display: block;
+    }
+    #soundHint {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255, 85, 34, 0.75);
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
     }
   </style>
 </head>
 <body>
   <canvas id="canvas"></canvas>
+  <div id="soundHint">اضغط في أي مكان لتشغيل الموسيقى 🎵</div>
+  <audio id="bgMusic" src="song.mp3" loop preload="auto"></audio>
 
   <script>
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
+    const bgMusic = document.getElementById('bgMusic');
+    const soundHint = document.getElementById('soundHint');
 
     let W = canvas.width = window.innerWidth;
     let H = canvas.height = window.innerHeight;
 
+    // تشغيل الموسيقى عند أول نقرة أو لمسة على الشاشة
+    function startAudio() {
+      if (bgMusic.paused) {
+        bgMusic.play().then(() => {
+          soundHint.style.opacity = '0';
+        }).catch(() => {});
+      }
+    }
+    window.addEventListener('click', startAudio);
+    window.addEventListener('touchstart', startAudio, { passive: true });
+
+    // نفس اللغات الموجودة في الصورة الأخيرة بالضبط
     const phrases = [
-      "I love you", "Seni seviyorum", "Te amo", "Je t'aime",
-      "Ich liebe dich", "Ti amo", "Я тебя люблю", "愛してる",
-      "사랑해", "Ik hou van jou", "Jag älskar dig", "Kocham cię",
-      "Eu te amo", "Anh yêu em", "Aku cinta kamu", "Я тебе кохаю",
-      "I love yoo", "te amoo", "I love youu"
+      "Ich liebe dich", "Ti amo", "Σ' αγαπώ", "Te amo",
+      "愛してる", "Aku cinta kamu", "Anh yêu em", "Ik hou van jou",
+      "사랑해", "Je t'aime", "Seni seviyorum", "Jag älskar dig",
+      "मैं तुमसे प्यार करता हूँ", "Eu te amo", "我爱你", "Я тебя люблю",
+      "I love you", "Kocham cię", "Я тебе кохаю", "ฉันรักเธอ"
     ];
 
     let words = [];
@@ -60,68 +89,67 @@
       mouse.y = -9999;
     });
 
-    // دالة رياضية تحدد هل النقطة داخل إطار القلب المفرغ أم لا
-    function isInsideHeartRing(nx, ny) {
-      // معادلة القلب القياسية: (x^2 + y^2 - 1)^3 - x^2 * y^3 <= 0
+    // معادلة القلب المليان بالكامل من الداخل (بدون تفريغ)
+    function isInsideFullHeart(nx, ny) {
       const a = nx * nx + ny * ny - 1;
-      const outer = a * a * a - nx * nx * ny * ny * ny;
-
-      // قلب داخلي أصغر لتفريغ المنتصف مثل الفيديو تماماً
-      const ix = nx * 1.65;
-      const iy = (ny + 0.08) * 1.65;
-      const b = ix * ix + iy * iy - 1;
-      const inner = b * b * b - ix * ix * iy * iy * iy;
-
-      return outer <= 0 && inner >= 0;
+      return (a * a * a - nx * nx * ny * ny * ny) <= 0;
     }
 
-    function buildHeartGrid() {
+    function buildFullHeart() {
       words = [];
       const cx = W / 2;
       const cy = H / 2 - 10;
 
-      // ضبط مقياس القلب ليناسب الشاشة بوضوح
-      const heartRadius = Math.min(W, H) * 0.36;
-      const fontSize = Math.max(8, Math.min(12, Math.round(heartRadius / 24)));
+      const heartRadius = Math.min(W, H) * 0.37;
+      const baseFontSize = Math.max(8, Math.min(13, Math.round(heartRadius / 23)));
 
-      // مسافات ثابتة بين الصفوف والأعمدة تمنع تراكب أي كلمتين نهائياً
-      const colStep = fontSize * 6.8;
-      const rowStep = fontSize * 1.65;
+      // تباعد الصفوف الأفقي والعمودي ليملأ القلب بنفس كثافة الصورة
+      const rowStep = baseFontSize * 1.48;
+      const rows = Math.floor((heartRadius * 2.45) / rowStep);
 
-      const cols = Math.floor((heartRadius * 2.5) / colStep);
-      const rows = Math.floor((heartRadius * 2.4) / rowStep);
+      ctx.textBaseline = 'middle';
 
-      let index = 0;
+      let phraseIdx = 0;
 
       for (let r = -rows / 2; r <= rows / 2; r++) {
-        for (let c = -cols / 2; c <= cols / 2; c++) {
-          // إزاحة بسيطة متناوبة للصفوف تعطي شكلاً طبيعياً بدون تلامس
-          const stagger = (Math.abs(Math.round(r)) % 2) * (colStep * 0.25);
-          const px = cx + c * colStep + stagger;
-          const py = cy + r * rowStep;
+        const py = cy + r * rowStep;
+        const ny = -(py - cy) / heartRadius + 0.14;
 
-          // تحويل الإحداثيات إلى إحداثيات معادلة القلب (-1.3 إلى 1.3)
-          const nx = (px - cx) / heartRadius;
-          const ny = -(py - cy) / heartRadius + 0.12;
+        // مسح أفقي لكل صف ووضع الكلمات جنباً إلى جنب بدون تداخل
+        let currentX = cx - heartRadius * 1.3;
+        const maxX = cx + heartRadius * 1.3;
 
-          if (isInsideHeartRing(nx, ny)) {
-            // حساب ترتيب الظهور من الأعلى للأسفل (من القمة للذيل)
+        while (currentX < maxX) {
+          const text = phrases[phraseIdx % phrases.length];
+          const sizeVariation = (phraseIdx % 3 === 0) ? 1 : 0;
+          const fontSize = baseFontSize + sizeVariation;
+
+          ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+          const textWidth = ctx.measureText(text).width;
+          const wordCenterX = currentX + textWidth / 2;
+
+          const nx = (wordCenterX - cx) / heartRadius;
+
+          if (isInsideFullHeart(nx, ny)) {
             const progressY = (r + rows / 2) / rows;
-            const appearFrame = Math.floor(progressY * 95 + Math.random() * 12);
+            const appearFrame = Math.floor(progressY * 95 + Math.random() * 14);
 
             words.push({
-              baseX: px,
+              baseX: wordCenterX,
               baseY: py,
-              x: px,
-              y: py - 15,
+              x: wordCenterX,
+              y: py - 10,
               vx: 0,
               vy: 0,
-              text: phrases[index % phrases.length],
+              text: text,
               size: fontSize,
               appearFrame: appearFrame,
               alpha: 0
             });
-            index++;
+            phraseIdx++;
+            currentX += textWidth + fontSize * 0.75; // مسافة نظيفة بين كل كلمة والتي تليها
+          } else {
+            currentX += 6;
           }
         }
       }
@@ -130,10 +158,10 @@
     window.addEventListener('resize', () => {
       W = canvas.width = window.innerWidth;
       H = canvas.height = window.innerHeight;
-      buildHeartGrid();
+      buildFullHeart();
     });
 
-    buildHeartGrid();
+    buildFullHeart();
 
     let frame = 0;
 
@@ -143,7 +171,6 @@
 
       const cx = W / 2;
       const cy = H / 2 - 10;
-      // نبض خفيف بعد اكتمال القلب
       const beat = frame > 120 ? 1 + 0.02 * Math.sin((frame - 120) * 0.1) : 1;
 
       ctx.textAlign = 'center';
@@ -154,26 +181,23 @@
 
         if (frame >= w.appearFrame) {
           if (w.alpha < 1) {
-            w.alpha = Math.min(1, w.alpha + 0.07);
+            w.alpha = Math.min(1, w.alpha + 0.08);
           }
 
-          // الموقع الهدف مع النبضة
           const targetX = cx + (w.baseX - cx) * beat;
           const targetY = cy + (w.baseY - cy) * beat;
 
-          // تفاعل الماوس/اللمس (تبتعد الكلمات بنعومة عند الاقتراب وتعود لمكانها)
           const dx = w.x - mouse.x;
           const dy = w.y - mouse.y;
           const dist = Math.sqrt(dx * dx + dy * dy);
-          const repelRadius = 75;
+          const repelRadius = 70;
 
           if (dist < repelRadius && dist > 0) {
             const force = (repelRadius - dist) / repelRadius;
-            w.vx += (dx / dist) * force * 3.5;
-            w.vy += (dy / dist) * force * 3.5;
+            w.vx += (dx / dist) * force * 3.2;
+            w.vy += (dy / dist) * force * 3.2;
           }
 
-          // العودة الناعمة للمكان الأصلي
           w.vx += (targetX - w.x) * 0.12;
           w.vy += (targetY - w.y) * 0.12;
           w.vx *= 0.78;
@@ -185,9 +209,10 @@
           ctx.save();
           ctx.globalAlpha = w.alpha;
           ctx.font = `bold ${w.size}px Arial, sans-serif`;
-          ctx.shadowColor = '#ff1a40';
-          ctx.shadowBlur = 9;
-          ctx.fillStyle = '#ff3355';
+          // اللون البرتقالي المحمر النيون المطابق للصورة الجديدة
+          ctx.shadowColor = '#ff3b1f';
+          ctx.shadowBlur = 8;
+          ctx.fillStyle = '#ff4522';
           ctx.fillText(w.text, w.x, w.y);
           ctx.restore();
         }
