@@ -1,18 +1,21 @@
 <!DOCTYPE html>
-<html lang="ar">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Love Heart</title>
   <style>
-    body {
+    * {
       margin: 0;
-      background-color: black;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #000000;
       overflow: hidden;
-      display: flex;
-      justify-content: center;
-      align-items: center;
+      width: 100vw;
       height: 100vh;
+      user-select: none;
     }
     canvas {
       display: block;
@@ -20,74 +23,173 @@
   </style>
 </head>
 <body>
-  <canvas id="heartCanvas"></canvas>
+  <canvas id="canvas"></canvas>
 
   <script>
-    const canvas = document.getElementById('heartCanvas');
+    const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
 
-    function resize() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resize);
-    resize();
+    let W = canvas.width = window.innerWidth;
+    let H = canvas.height = window.innerHeight;
 
     const phrases = [
       "I love you", "Seni seviyorum", "Te amo", "Je t'aime",
       "Ich liebe dich", "Ti amo", "Я тебя люблю", "愛してる",
-      "사랑해", "أحبك", "Ik hou van jou", "Jag älskar dig",
-      "Kocham cię", "Eu te amo", "Anh yêu em", "Aku cinta kamu",
-      "Я тебе кохаю"
+      "사랑해", "Ik hou van jou", "Jag älskar dig", "Kocham cię",
+      "Eu te amo", "Anh yêu em", "Aku cinta kamu", "Я тебе кохаю",
+      "I love yoo", "te amoo", "I love youu"
     ];
 
-    function heart(a) {
-      const x = 16 * Math.pow(Math.sin(a), 3);
-      const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
-      return { x: x * 18, y: -y * 18 - 20 };
+    let words = [];
+    const mouse = { x: -9999, y: -9999 };
+
+    window.addEventListener('mousemove', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches.length > 0) {
+        mouse.x = e.touches[0].clientX;
+        mouse.y = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchend', () => {
+      mouse.x = -9999;
+      mouse.y = -9999;
+    });
+
+    // دالة رياضية تحدد هل النقطة داخل إطار القلب المفرغ أم لا
+    function isInsideHeartRing(nx, ny) {
+      // معادلة القلب القياسية: (x^2 + y^2 - 1)^3 - x^2 * y^3 <= 0
+      const a = nx * nx + ny * ny - 1;
+      const outer = a * a * a - nx * nx * ny * ny * ny;
+
+      // قلب داخلي أصغر لتفريغ المنتصف مثل الفيديو تماماً
+      const ix = nx * 1.65;
+      const iy = (ny + 0.08) * 1.65;
+      const b = ix * ix + iy * iy - 1;
+      const inner = b * b * b - ix * ix * iy * iy * iy;
+
+      return outer <= 0 && inner >= 0;
     }
 
-    const points = [];
-    const totalPoints = 260;
+    function buildHeartGrid() {
+      words = [];
+      const cx = W / 2;
+      const cy = H / 2 - 10;
 
-    for (let i = 0; i < totalPoints; i++) {
-      const angle = Math.random() * 2 * Math.PI;
-      const scale = Math.sqrt(0.15 + Math.random() * 0.85);
-      const h = heart(angle);
-      points.push({
-        x: h.x * scale,
-        y: h.y * scale,
-        text: phrases[Math.floor(Math.random() * phrases.length)],
-        size: Math.floor(Math.random() * 5) + 9,
-        delay: i * 0.4
-      });
+      // ضبط مقياس القلب ليناسب الشاشة بوضوح
+      const heartRadius = Math.min(W, H) * 0.36;
+      const fontSize = Math.max(8, Math.min(12, Math.round(heartRadius / 24)));
+
+      // مسافات ثابتة بين الصفوف والأعمدة تمنع تراكب أي كلمتين نهائياً
+      const colStep = fontSize * 6.8;
+      const rowStep = fontSize * 1.65;
+
+      const cols = Math.floor((heartRadius * 2.5) / colStep);
+      const rows = Math.floor((heartRadius * 2.4) / rowStep);
+
+      let index = 0;
+
+      for (let r = -rows / 2; r <= rows / 2; r++) {
+        for (let c = -cols / 2; c <= cols / 2; c++) {
+          // إزاحة بسيطة متناوبة للصفوف تعطي شكلاً طبيعياً بدون تلامس
+          const stagger = (Math.abs(Math.round(r)) % 2) * (colStep * 0.25);
+          const px = cx + c * colStep + stagger;
+          const py = cy + r * rowStep;
+
+          // تحويل الإحداثيات إلى إحداثيات معادلة القلب (-1.3 إلى 1.3)
+          const nx = (px - cx) / heartRadius;
+          const ny = -(py - cy) / heartRadius + 0.12;
+
+          if (isInsideHeartRing(nx, ny)) {
+            // حساب ترتيب الظهور من الأعلى للأسفل (من القمة للذيل)
+            const progressY = (r + rows / 2) / rows;
+            const appearFrame = Math.floor(progressY * 95 + Math.random() * 12);
+
+            words.push({
+              baseX: px,
+              baseY: py,
+              x: px,
+              y: py - 15,
+              vx: 0,
+              vy: 0,
+              text: phrases[index % phrases.length],
+              size: fontSize,
+              appearFrame: appearFrame,
+              alpha: 0
+            });
+            index++;
+          }
+        }
+      }
     }
+
+    window.addEventListener('resize', () => {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+      buildHeartGrid();
+    });
+
+    buildHeartGrid();
 
     let frame = 0;
 
     function animate() {
-      ctx.fillStyle = 'black';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, W, H);
 
-      const centerX = canvas.width / 2;
-      const centerY = canvas.height / 2;
-      const responsiveScale = Math.min(canvas.width, canvas.height) / 700;
-      const pulse = frame > 110 ? 1 + 0.04 * Math.sin(frame * 0.15) : 1.0;
+      const cx = W / 2;
+      const cy = H / 2 - 10;
+      // نبض خفيف بعد اكتمال القلب
+      const beat = frame > 120 ? 1 + 0.02 * Math.sin((frame - 120) * 0.1) : 1;
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      for (const p of points) {
-        if (frame >= p.delay) {
-          const cx = centerX + p.x * pulse * responsiveScale;
-          const cy = centerY + p.y * pulse * responsiveScale;
-          const fontSize = Math.max(7, Math.round(p.size * responsiveScale));
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i];
 
-          ctx.font = `bold ${fontSize}px Arial`;
-          ctx.fillStyle = '#ff2a55';
-          ctx.shadowColor = '#ff2a55';
-          ctx.shadowBlur = 8;
-          ctx.fillText(p.text, cx, cy);
+        if (frame >= w.appearFrame) {
+          if (w.alpha < 1) {
+            w.alpha = Math.min(1, w.alpha + 0.07);
+          }
+
+          // الموقع الهدف مع النبضة
+          const targetX = cx + (w.baseX - cx) * beat;
+          const targetY = cy + (w.baseY - cy) * beat;
+
+          // تفاعل الماوس/اللمس (تبتعد الكلمات بنعومة عند الاقتراب وتعود لمكانها)
+          const dx = w.x - mouse.x;
+          const dy = w.y - mouse.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const repelRadius = 75;
+
+          if (dist < repelRadius && dist > 0) {
+            const force = (repelRadius - dist) / repelRadius;
+            w.vx += (dx / dist) * force * 3.5;
+            w.vy += (dy / dist) * force * 3.5;
+          }
+
+          // العودة الناعمة للمكان الأصلي
+          w.vx += (targetX - w.x) * 0.12;
+          w.vy += (targetY - w.y) * 0.12;
+          w.vx *= 0.78;
+          w.vy *= 0.78;
+
+          w.x += w.vx;
+          w.y += w.vy;
+
+          ctx.save();
+          ctx.globalAlpha = w.alpha;
+          ctx.font = `bold ${w.size}px Arial, sans-serif`;
+          ctx.shadowColor = '#ff1a40';
+          ctx.shadowBlur = 9;
+          ctx.fillStyle = '#ff3355';
+          ctx.fillText(w.text, w.x, w.y);
+          ctx.restore();
         }
       }
 
