@@ -123,35 +123,28 @@
       return inside;
     }
 
-    // دالة تحدد شكل حرف R مفرّغ بوضوح في منتصف القلب
+    // إنشاء قناع دقيق جداً لحرف R باستخدام الخط الحقيقي حتى يظهر حاداً وأنيقاً
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = 400;
+    maskCanvas.height = 400;
+    const maskCtx = maskCanvas.getContext('2d');
+    maskCtx.fillStyle = '#000000';
+    maskCtx.fillRect(0, 0, 400, 400);
+    maskCtx.fillStyle = '#ffffff';
+    maskCtx.font = '900 185px Arial, sans-serif';
+    maskCtx.textAlign = 'center';
+    maskCtx.textBaseline = 'middle';
+    maskCtx.fillText('R', 200, 212);
+    const maskData = maskCtx.getImageData(0, 0, 400, 400).data;
+
     function isInsideLetterR(hx, hy) {
-      // حدود ارتفاع وعرض حرف R داخل إحداثيات القلب
-      if (hy < -5.8 || hy > 7.8 || hx < -4.4 || hx > 4.6) return false;
-
-      // 1. العمود الرأسي الأيسر لحرف R
-      if (hx >= -4.4 && hx <= -2.1) return true;
-
-      // 2. القوس العلوي لحرف R (من الأعلى حتى المنتصف)
-      if (hy >= -5.8 && hy <= 1.2) {
-        const cy = -2.3;
-        const rx = 6.5;
-        const ry = 3.5;
-        const dx = (hx + 2.1) / rx;
-        const dy = (hy - cy) / ry;
-        const dist = dx * dx + dy * dy;
-        // حلقة القوس الخارجي مع ترك فتحة داخلية صغيرة لوضوح الحرف
-        if (hx >= -2.1 && dist <= 1.0 && dist >= 0.22) return true;
-      }
-
-      // 3. الساق المائلة السفلية لحرف R
-      if (hy > 0.6 && hy <= 7.8) {
-        const legCenter = -1.2 + (hy - 0.6) * 0.72;
-        if (Math.abs(hx - legCenter) <= 1.25) return true;
-      }
-
-      return false;
+      // تحويل إحداثيات القلب (-16..16) إلى إحداثيات قناع الحرف (0..400)
+      const mx = Math.round(200 + hx * 11.5);
+      const my = Math.round(200 + hy * 11.5);
+      if (mx < 0 || mx >= 400 || my < 0 || my >= 400) return false;
+      const idx = (my * 400 + mx) * 4;
+      return maskData[idx] > 128;
     }
-
     let items = [];
     const mouse = { x: -9999, y: -9999 };
 
@@ -174,9 +167,8 @@
       const segments = [];
       let inSeg = false;
       let startX = 0;
-      const step = 0.05;
+      const step = 0.04;
       for (let hx = -16.5; hx <= 16.5; hx += step) {
-        // النقطة تكون صالحة إذا كانت داخل القلب وخارج حرف R
         const valid = isInsidePythonHeart(hx, hy) && !isInsideLetterR(hx, hy);
         if (valid && !inSeg) {
           inSeg = true;
@@ -188,13 +180,14 @@
       }
       return segments;
     }
+
     function init() {
       items = [];
       const cx = W / 2;
       const cy = H / 2 - 22;
       const scale = Math.min(W, H) / 35;
-      const fontSize = Math.max(7.5, Math.min(11, Math.round(scale * 0.52)));
-      const rowHeight = fontSize * 1.42;
+      const fontSize = Math.max(7, Math.min(10.5, Math.round(scale * 0.5)));
+      const rowHeight = fontSize * 1.4;
       const minY = -17 * scale;
       const maxY = 18 * scale;
 
@@ -210,11 +203,11 @@
           const segRightPx = seg.right * scale;
           const segWidth = segRightPx - segLeftPx;
 
-          if (segWidth < fontSize * 2) continue;
+          if (segWidth < fontSize * 1.8) continue;
 
           const chosen = [];
           let wordsTotalWidth = 0;
-          const minGap = fontSize * 0.55;
+          const minGap = fontSize * 0.48;
 
           while (true) {
             let word;
@@ -241,7 +234,7 @@
 
           if (chosen.length > 1) {
             dynamicGap = (segWidth - wordsTotalWidth) / (chosen.length - 1);
-            if (dynamicGap > fontSize * 1.6) {
+            if (dynamicGap > fontSize * 1.5) {
               dynamicGap = minGap;
               const totalBlock = wordsTotalWidth + dynamicGap * (chosen.length - 1);
               curX = (segLeftPx + segRightPx) / 2 - totalBlock / 2;
